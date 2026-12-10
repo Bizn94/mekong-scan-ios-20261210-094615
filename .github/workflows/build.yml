@@ -1,0 +1,31 @@
+name: Build iPhone app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile native iPhone executable and package IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP=Payload/MekongScan.app
+          mkdir -p "$APP"
+          xcrun --sdk iphoneos swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" MekongScan.swift -o "$APP/MekongScan" -framework SwiftUI -framework UIKit -framework VisionKit -framework PDFKit
+          cp Info.plist "$APP/Info.plist"
+          cp AppIcon60x60@2x.png AppIcon60x60@3x.png "$APP/"
+          plutil -lint "$APP/Info.plist"
+          file "$APP/MekongScan"
+          zip -q -r MekongScan-unsigned.ipa Payload
+          unzip -t MekongScan-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MekongScan-iPhone
+          path: MekongScan-unsigned.ipa
+          retention-days: 7
